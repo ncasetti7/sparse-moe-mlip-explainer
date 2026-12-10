@@ -18,7 +18,7 @@ function figMoe(root) {
   const body = root.querySelector(".figure-body");
   const controls = d3.select(body).append("div").attr("class", "controls");
   controls.append("span").text("Feed-forward layer:");
-  segmented(controls.node(), Object.entries(MODES).map(([k, v]) => [k, v.label]), "top1", update);
+  segmented(controls.node(), Object.entries(MODES).map(([k, v]) => [k, v.label]), "dense", update);
   const svg = makeSvg(body, W, H);
 
   const tokY = d3.scalePoint().domain(d3.range(tokens.length)).range([60, 330]);
@@ -115,5 +115,5 @@ function figMoe(root) {
     note.text(moe ? `Each token uses ${m.k} of ${K} experts plus the` : "Every token uses every parameter.");
     note2.text(moe ? "shared attention layers." : "");
   }
-  update("top1");
+  update("dense");
 }

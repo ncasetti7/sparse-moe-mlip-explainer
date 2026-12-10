@@ -100,7 +100,7 @@ the model performs.</p>
   each atom into a token, applies attention over all pairs of tokens, and then a feed-forward
   layer to each token separately. The bar shows the share of inference time spent in operations
   on individual atoms, measured for eSEN-sm and for the 1.28B-parameter graph-free transformer.
-  The force arrows are illustrative.</figcaption>
+  The energy and force arrows are illustrative.</figcaption>
 </figure>
 
 <h2>Choosing an expert for each atom</h2>
@@ -137,18 +137,6 @@ otherwise.</p>
   which is far more even than with element routing.</figcaption>
 </figure>
 
-<p>With balanced experts, the learned router specializes only partly by element. Early layers
-route atoms largely by their position relative to the center of the molecule, and later layers
-increasingly by element and bonding environment.</p>
-
-<figure id="fig-learned">
-  <div class="figure-body"></div>
-  <figcaption><b>Learned routing specializes partly by element and bonding environment.</b>
-  Each row shows how the atoms of one type are divided among the eight experts of the
-  learned-routing model, measured on 2,048 validation molecules. Move the slider to step through
-  the twelve transformer layers.</figcaption>
-</figure>
-
 <h2>Building experts from a trained dense model</h2>
 
 <p>Instead of training the sparse model from random initialization, we construct it from a
@@ -157,18 +145,14 @@ trained dense model with the same total number of parameters, adapting MoEficati
 a given group of atoms only some of them are strongly active. Each expert starts from the dense
 layer's hidden units that are most active for the atoms routed to it. Its output weights are then
 refit so that the expert reproduces the dense layer's output, and all of its weights are tuned by
-distillation against that output. The layers are converted one at a time, from first to last, so
-that each layer is fit to the inputs it receives after the preceding layers have been converted.
-Finally, the whole sparse model is trained further on the training data.</p>
+distillation against that output. The layers are converted one at a time, from first to last, followed by fine-tuning with the
+training data.</p>
 
 <figure id="fig-convert">
   <div class="figure-body"></div>
   <figcaption><b>Each expert is built from the most active hidden units of the dense layer.</b>
-  Step through the conversion of the carbon expert of the first block, then the rest of the
-  model. The hidden units and their activations are illustrative (the dense layer has 32,768
-  hidden units, and each of eight experts keeps 4,096). The errors are measured: the held-out
-  error of the expert's output relative to the dense layer's output, before and after
-  refitting.</figcaption>
+  Step through the conversion of the hydrogen expert of the first block, then the rest of the
+  model.</figcaption>
 </figure>
 
 <h2>Results</h2>
@@ -197,10 +181,7 @@ particularly for abundant elements such as hydrogen and carbon.</p>
 <p>In molecular dynamics simulations of molecules from across OMol25, the element-routed model
 was as stable as the 1.28B dense model, and it reproduced the thermal unfolding of a gas-phase
 polyalanine helix seen in earlier DFT and MLIP simulations
-<a class="cite" href="#ref-13">[13, 14]</a>. The speedup in these simulations is smaller than in
-the benchmark above, because molecules of a few hundred atoms do not saturate the GPU, and
-attention over all pairs of atoms becomes the dominant cost for very large systems. Both points
-are discussed in the paper.</p>
+<a class="cite" href="#ref-13">[13, 14]</a>.</p>
 
 <h2>Citation</h2>
 

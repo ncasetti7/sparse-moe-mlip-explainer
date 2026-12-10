@@ -16,6 +16,7 @@ function figGraph(root, data) {
   arrowMarker(svg, "graph-flow", C.muted);
 
   const home = moleculePixels(mol, 280, 200, 26);
+  const small = moleculePixels(mol, 750, 290, 16);
   const edges = [];
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++) {
@@ -31,7 +32,7 @@ function figGraph(root, data) {
   // Token order for the transformer: heavy atoms, then hydrogens.
   const order = d3.range(n).sort((a, b) => (mol.symbols[a] === "H") - (mol.symbols[b] === "H") || a - b);
   const slot = new Map(order.map((i, k) => [i, k]));
-  const tokenX = (i) => 60 + slot.get(i) * 29;
+  const tokenX = (i) => 50 + slot.get(i) * 26;
   const TY = 215;
 
   const layers = {
@@ -41,7 +42,6 @@ function figGraph(root, data) {
     bonds: svg.append("g"),
     msgs: svg.append("g"),
     atoms: svg.append("g"),
-    forces: svg.append("g"),
     labels: svg.append("g"),
   };
   const status = svg.append("text").attr("x", 30).attr("y", 30).style("fill", C.ink).style("font-size", "14px");
@@ -51,12 +51,18 @@ function figGraph(root, data) {
     .attr("fill", (i) => C.atoms[mol.symbols[i]])
     .attr("stroke", (i) => C.atomEdge[mol.symbols[i]]).attr("stroke-width", 1.2);
 
-  // Output panel.
-  const out = svg.append("g").attr("transform", "translate(680,150)");
-  out.append("rect").attr("width", 150).attr("height", 70).attr("rx", 6).attr("fill", C.faint).attr("stroke", C.ink2);
-  out.append("text").attr("x", 75).attr("y", 30).attr("text-anchor", "middle").style("fill", C.ink).style("font-size", "15px").style("font-weight", 600).text("Energy");
-  out.append("text").attr("x", 75).attr("y", 52).attr("text-anchor", "middle").style("fill", C.muted).style("font-size", "12px").text("and a force on each atom");
-  const flow = svg.append("line").attr("x1", 600).attr("x2", 672).attr("y1", 185).attr("y2", 185)
+  // Output: an energy and the molecule with a force on each atom (both illustrative).
+  const out = svg.append("g");
+  out.append("text").attr("x", 650).attr("y", 112).style("fill", C.ink2).style("font-size", "13px").text("Energy");
+  out.append("text").attr("x", 650).attr("y", 142).style("fill", C.ink).style("font-size", "22px")
+    .style("font-variant-numeric", "tabular-nums").text("−14,030.21 eV");
+  out.append("text").attr("x", 650).attr("y", 218).style("fill", C.ink2).style("font-size", "13px").text("Forces");
+  drawMolecule(out.append("g"), mol, small);
+  out.selectAll("line.f").data(d3.range(n)).join("line").attr("class", "f")
+    .attr("x1", (i) => small[i][0]).attr("y1", (i) => small[i][1])
+    .attr("x2", (i) => small[i][0] + force[i][0] * 0.75).attr("y2", (i) => small[i][1] + force[i][1] * 0.75)
+    .attr("stroke", C.moe).attr("stroke-width", 1.6).attr("marker-end", "url(#graph-force)");
+  const flow = svg.append("line").attr("x1", 572).attr("x2", 630).attr("y1", 200).attr("y2", 200)
     .attr("stroke", C.muted).attr("stroke-width", 1.5).attr("marker-end", "url(#graph-flow)");
 
   // Share of inference time in per-atom operations.
@@ -82,7 +88,7 @@ function figGraph(root, data) {
     timers.forEach(clearTimeout);
     timers = [];
     svg.selectAll("*").interrupt();
-    for (const g of [layers.arcs, layers.edges, layers.ffn, layers.msgs, layers.forces, layers.labels]) g.selectAll("*").remove();
+    for (const g of [layers.arcs, layers.edges, layers.ffn, layers.msgs, layers.labels]) g.selectAll("*").remove();
     place(home);
     bonds.attr("opacity", 1);
     out.attr("opacity", 0);
@@ -93,19 +99,9 @@ function figGraph(root, data) {
     status.text("");
   }
 
-  function showForces(pos) {
-    layers.forces.selectAll("line").data(d3.range(n)).join("line")
-      .attr("x1", (i) => pos[i][0]).attr("y1", (i) => pos[i][1])
-      .attr("x2", (i) => pos[i][0]).attr("y2", (i) => pos[i][1])
-      .attr("stroke", C.moe).attr("stroke-width", 2).attr("marker-end", "url(#graph-force)")
-      .transition().duration(600)
-      .attr("x2", (i) => pos[i][0] + force[i][0]).attr("y2", (i) => pos[i][1] + force[i][1]);
-  }
-
   function finish(fraction, label, who) {
     flow.transition().duration(400).attr("opacity", 1);
     out.transition().delay(300).duration(400).attr("opacity", 1);
-    showForces(home);
     after(900, () => {
       share.transition().duration(600).attr("width", Math.max(2, BW * fraction));
       shareText.text(label);
@@ -179,12 +175,8 @@ function figGraph(root, data) {
     pass(2, 4000);
     after(6200, () => {
       status.text("Predict the energy and forces");
-      arcs.transition().duration(400).attr("opacity", 0);
-      ffn.transition().duration(400).attr("opacity", 0);
-      place(home, 1000);
-      bonds.transition("fade").delay(800).duration(400).attr("opacity", 1);
+      finish(data.profile.transformer, "89%", "1.28B-parameter graph-free transformer, measured on the same molecules");
     });
-    after(7300, () => finish(data.profile.transformer, "89%", "1.28B-parameter graph-free transformer, measured on the same molecules"));
   }
 
   function play() {
