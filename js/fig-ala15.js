@@ -27,7 +27,6 @@ function figAla15(root, ala) {
   const CX = 265, CY = 185;
   svg.append("text").attr("x", 20).attr("y", 24).style("fill", C.ink).style("font-weight", 600)
     .text("Element-routed MoE");
-  const readout = svg.append("text").attr("x", 20).attr("y", 350).style("fill", C.ink2);
   const clock = svg.append("text").attr("x", 510).attr("y", 350).attr("text-anchor", "end").style("fill", C.muted)
     .style("font-variant-numeric", "tabular-nums");
   const bondG = svg.append("g");
@@ -93,8 +92,7 @@ function figAla15(root, ala) {
       .attr("r", (i) => (sym[i] === "H" ? 2.5 : onBackbone.has(i) ? 3.6 : 3))
       .attr("fill", (i) => C.atoms[sym[i]]).attr("stroke", (i) => C.atomEdge[sym[i]]).attr("stroke-width", 0.8)
       .order();
-    readout.text(`Helical H-bonds in this frame: ${f.hb.length} of 14`);
-    clock.text(`${T} K, ${ala.from_ps + frame * ala.every_ps} ps`);
+    clock.text(`${ala.from_ps + frame * ala.every_ps} ps`);
     const k = ala.temps.indexOf(T);
     marker.attr("cx", x(T)).attr("cy", y(ala.curves["MoE, element routing"][k]));
   }
