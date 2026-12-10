@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparse Mixture of Experts for Accelerating Machine-Learned Interatomic Potentials</title>
+<meta name="description" content="An interactive introduction to sparse mixture-of-experts graph-free transformer interatomic potentials.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<h1>Sparse Mixture of Experts for Accelerating Machine-Learned Interatomic Potentials</h1>
+<p class="subtitle">Routing each atom to one expert per layer</p>
+
+<p>We build a machine-learned interatomic potential whose feed-forward layers are a sparse
+mixture of experts: each atom is processed by one of several smaller networks in every layer,
+chosen either by its chemical element or by a learned router. The model stores the parameters of
+a large network but evaluates only a fraction of them for each atom. This page introduces the
+idea with a few interactive figures; the paper contains the full method and results.</p>
+
+<dl class="meta">
+  <dt>Resources</dt>
+  <dd><a href="#">Paper</a> · <a href="https://github.com/ncasetti7/sparse_moe_mlip">Code</a></dd>
+  <dt>Authors</dt>
+  <dd>Nicholas Casetti, Connor W. Coley<br><span class="affil">Massachusetts Institute of Technology</span></dd>
+  <dt>Published</dt>
+  <dd>December 2026 (preprint)</dd>
+</dl>
+
+<h2>Machine-learned interatomic potentials</h2>
+
+<p>An interatomic potential takes the positions of a molecule's atoms and returns its energy and
+the force on each atom. A molecular dynamics simulation uses these forces to move the atoms
+forward in time, one step of roughly a femtosecond after another. Electronic structure methods
+such as density functional theory (DFT) compute energies and forces accurately, but their cost
+grows steeply with the number of atoms. Machine-learned interatomic potentials (MLIPs) are neural
+networks trained to reproduce DFT energies and forces at a small fraction of that cost.</p>
+
+<figure id="fig-mlip">
+  <div class="figure-body"></div>
+  <figcaption><b>An interatomic potential maps atomic positions to an energy and per-atom
+  forces.</b> Drag any atom of acetaminophen. In this figure a simple spring model stands in for
+  the MLIP: stretching or compressing a bond raises the energy, and the arrows show the forces
+  that push the atoms back toward their resting positions.</figcaption>
+</figure>
+
+<p>MLIPs have become more accurate and more broadly applicable as both the models and their
+training datasets have grown. The OMol25 dataset, for example, contains over 100 million DFT
+calculations spanning biomolecules, electrolytes, metal complexes, and other molecular chemistry.
+Larger models, however, are slower, and a simulation evaluates the model at every step: one
+nanosecond with a 0.5 fs time step takes two million evaluations. The cost of each evaluation
+therefore limits how large and how long a simulation can be.</p>
+
+<h2>Mixture of experts</h2>
+
+<p>Large language models face the same tradeoff between capacity and cost, and one widely used
+answer is the mixture of experts. A transformer processes text as a sequence of tokens. Its
+attention layers exchange information between tokens, and its feed-forward layers then transform
+each token independently; the feed-forward layers hold most of the model's parameters. A
+mixture-of-experts layer splits a feed-forward layer into several smaller networks, called
+experts, and adds a router that chooses which experts process each token. Because each token
+passes through only the experts it is routed to, the model can store many more parameters than
+it uses for any single token.</p>
+
+<p>The fewer experts each token uses, the larger the savings. In a sparse mixture of experts,
+each token is routed to a single expert, so the computation per token is that of one small
+feed-forward network, while the model as a whole keeps the capacity of all of them.</p>
+
+<figure id="fig-moe">
+  <div class="figure-body"></div>
+  <figcaption><b>The router decides which parameters each token uses.</b> With a dense layer,
+  every token passes through the whole feed-forward network. With a mixture of experts, each
+  token passes through the experts it is routed to, here three of eight or one of eight. The
+  routing of the example sentence is illustrative; the parameter counts are those of the models
+  in the paper.</figcaption>
+</figure>
+
+<h2>Where an MLIP spends its time</h2>
+
+<p>Applying the same idea to MLIPs depends on where their computation happens. Most modern MLIPs
+are graph neural networks: each atom is connected to its neighbors within a cutoff radius, and
+the network repeatedly passes messages along these connections. Nearly all of the computation is
+performed for pairs of neighboring atoms. In eSEN, operations that act on individual atoms take
+0.4% of inference time. Routing an atom to an expert can only shrink the work done for that atom
+alone, so in a graph-based MLIP there is very little computation for routing to remove.</p>
+
+<p>Kreiman et al. recently introduced a graph-free transformer MLIP that treats each atom as a
+token, as a language model treats a word. Attention spans every pair of atoms in the molecule,
+and a feed-forward layer then transforms each atom on its own. In a 1.28-billion-parameter
+version of this model, the feed-forward layers account for 89% of inference time. This is the
+computation that a sparse mixture of experts can reduce.</p>
+
+<figure id="fig-graph">
+  <div class="figure-body"></div>
+  <figcaption><b>Graph-based MLIPs compute over pairs of atoms; graph-free transformers spend
+  most of their time on individual atoms.</b> In the graph view, the slider sets the cutoff
+  radius, and every connection shown carries computation. In the transformer view, attention
+  connects all atoms, and each atom then passes through its own feed-forward layer. The bar
+  shows the share of inference time spent in operations on individual atoms, measured for
+  eSEN-sm and for the 1.28B-parameter graph-free transformer.</figcaption>
+</figure>
+
+<h2>Choosing an expert for each atom</h2>
+
+<p>Atoms need a rule for choosing their expert. The simplest is to route by chemical element. We
+give hydrogen, carbon, oxygen, and nitrogen an expert each and group every other element by its
+position in the periodic table: halogens, other p-block elements, transition metals, and the
+remaining metals. Every atom of an element then always uses the same expert. Because molecular
+data are dominated by a few elements, the experts receive very different amounts of data:
+hydrogen alone accounts for half of the atoms in OMol25.</p>
+
+<figure id="fig-element">
+  <div class="figure-body"></div>
+  <figcaption><b>Element routing assigns each atom's expert by its element.</b> Atoms of
+  acetaminophen are colored by their expert. The bars show the share of the atoms in the OMol25
+  training set that each expert processes; hover over a bar to see its elements.</figcaption>
+</figure>
+
+<p>Alternatively, the router can learn which expert to use from each atom's representation, so
+that the choice can depend on the chemical environment as well as the element. A linear layer
+scores every expert, and the atom goes to the expert with the highest score. Left alone, a
+learned router tends to send most atoms to a few experts, so we follow the auxiliary-loss-free
+balancing strategy of DeepSeek: a bias added to each expert's score is raised when the expert
+receives fewer atoms than average and lowered otherwise. With balanced experts, the learned
+router specializes only partly by element. Early layers route atoms largely by their position
+relative to the center of the molecule, and later layers increasingly by element and bonding
+environment.</p>
+
+<figure id="fig-learned">
+  <div class="figure-body"></div>
+  <figcaption><b>Learned routing specializes partly by element and bonding environment.</b>
+  Each row shows how the atoms of one type are divided among the eight experts of the
+  learned-routing model, measured on 2,048 validation molecules. Move the slider to step through
+  the twelve transformer layers.</figcaption>
+</figure>
+
+<h2>Building experts from a trained dense model</h2>
+
+<p>Instead of training the sparse model from random initialization, we construct it from a
+trained dense model with the same total number of parameters. A feed-forward layer computes many
+hidden units, and for a given group of atoms only some of them are strongly active. Each expert
+starts from the dense layer's hidden units that are most active for the atoms routed to it. Its
+output weights are then refit so that the expert reproduces the dense layer's output, and all
+of its weights are fine-tuned by distillation against that output. The layers are converted one
+at a time, from first to last, so that each layer is fit to the inputs it receives after the
+preceding layers have been converted. Finally, the whole sparse model is trained further on the
+training data.</p>
+
+<figure id="fig-convert">
+  <div class="figure-body"></div>
+  <figcaption><b>Each expert is built from the most active hidden units of the dense layer.</b>
+  Step through the conversion of one layer for one expert. The hidden units and their
+  activations are illustrative (the dense layer has 32,768 hidden units, and each of eight
+  experts keeps 4,096). The errors in the last step are measured: the held-out error of each
+  expert of the element-routed model relative to the dense layer's output, before and after
+  refitting.</figcaption>
+</figure>
+
+<h2>Results</h2>
+
+<p>We trained dense models with 143 million, 218 million, and 1.28 billion parameters on the 3.96
+million structures of the OMol25 4M training split, and converted the largest into three sparse
+models: eight experts with element routing, eight experts with learned routing, and sixteen
+experts with learned routing. The eight-expert models evaluate as many parameters per atom as
+the 218M dense model, and the sixteen-expert model as many as the 143M one.</p>
+
+<p>The element-routed model recovers 81% of the reduction in force error obtained by increasing
+the dense model from 218M to 1.28B parameters. It runs 4.3 times faster than the 1.28B model and
+only 3% slower than the 218M model, because its expert layers cost about as much as the smaller
+model's feed-forward layers and routing itself adds almost nothing. Learned routing improves on
+dense models with the same number of active parameters, but by less than element routing,
+particularly for abundant elements such as hydrogen and carbon.</p>
+
+<figure id="fig-results">
+  <div class="figure-body"></div>
+  <figcaption><b>Sparse models approach the accuracy of the 1.28B model at the cost of a smaller
+  one.</b> Left: force mean absolute error on the full OMol25 validation split against inference
+  time per atom on one H100 GPU. Right: inference time per atom split by operation, for the two
+  dense models and the element-routed model. Hover over a point or bar for its values.</figcaption>
+</figure>
+
+<p>In molecular dynamics simulations of molecules from across OMol25, the element-routed model
+was as stable as the 1.28B dense model, and it reproduced the thermal unfolding of a gas-phase
+polyalanine helix seen in earlier DFT and MLIP simulations. The speedup in these simulations is
+smaller than in the benchmark above, because molecules of a few hundred atoms do not saturate
+the GPU, and attention over all pairs of atoms becomes the dominant cost for very large systems.
+Both points are discussed in the paper.</p>
+
+<h2>Citation</h2>
+
+<pre class="cite">@article{casetti2026sparse,
+  title   = {Sparse Mixture of Experts for Accelerating Machine-Learned Interatomic Potentials},
+  author  = {Casetti, Nicholas and Coley, Connor W.},
+  year    = {2026},
+  note    = {Preprint}
+}</pre>
+
+</main>
+
+<footer>
+  <p>This work was funded by the National Science Foundation (CHE-2202693, Center for
+  Computer-Assisted Synthesis, and CHE-260245) and supported by the AMD University Program's AI
+  &amp; HPC Cluster.</p>
+</footer>
+
+<script src="vendor/d3.min.js"></script>
+<script src="js/common.js"></script>
+<script src="js/fig-mlip.js"></script>
+<script src="js/fig-moe.js"></script>
+<script src="js/fig-graph.js"></script>
+<script src="js/fig-routing.js"></script>
+<script src="js/fig-convert.js"></script>
+<script src="js/fig-results.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
