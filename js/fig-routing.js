@@ -38,10 +38,6 @@ function routingFigure(root, data, kind) {
   const home = moleculePixels(mol, 150, 185, 22);
   const color = d3.range(n).map(() => null);
   const view = drawMolecule(svg.append("g"), mol, home);
-  view.atoms.style("cursor", "pointer").on("click", (_, d) => {
-    stop();
-    route(d.i);
-  });
   svg.append("text").attr("x", 150).attr("y", 30).attr("text-anchor", "middle").style("fill", C.ink).style("font-weight", 600)
     .text("Acetaminophen");
 

@@ -9,7 +9,7 @@ function figConvert(root, data) {
     "Copy the most active units into the hydrogen expert.",
     "Refit the expert's output weights and distill it against the dense layer's output.",
     "Place the expert in the sparse model.",
-    "Repeat for the next block, and for every expert of every block. The assembled model is then fine-tuned.",
+    "Repeat for the other experts of block 1, then block by block for the rest of the model. The assembled model is then fine-tuned.",
   ];
   const conv = data.conversion.element;
   let step = 0, timers = [];
@@ -132,19 +132,32 @@ function figConvert(root, data) {
   }
 
   function repeat() {
-    // Block 2, shown in full, then every remaining expert of every block.
-    const placed = [[0, EXPERT]];
+    // Finish block 1 expert by expert, show block 2's first expert in full, then fill the rest
+    // block by block and expert by expert.
     const after = (ms, fn) => timers.push(setTimeout(fn, ms));
-    setBlock(1);
-    stage(1, 0, false, placed);
-    for (let s = 1; s <= 4; s++) after(s * 1500, () => stage(1, s, true, placed));
-    after(4 * 1500 + 1300, () => {
-      const rest = [];
-      for (let b = 0; b < BLOCKS; b++) for (let k = 0; k < K; k++) if (!(k === EXPERT && b < 2)) rest.push({ b, k });
-      slots.filter((d) => rest.some((r) => r.b === d.b && r.k === d.k))
-        .transition().delay((d) => d.b * 300 + d.k * 35).duration(200)
-        .attr("fill", (d) => C.experts[d.k]).attr("stroke", "none");
-      blockLabel.style("font-weight", 400).style("fill", null);
+    const fillSlot = (b, k, t) =>
+      slots.filter((d) => d.b === b && d.k === k).transition().delay(t).duration(200)
+        .attr("fill", C.experts[k]).attr("stroke", "none");
+    for (let k = 1; k < K; k++) fillSlot(0, k, (k - 1) * 220);
+    const t0 = (K - 1) * 220 + 500;
+    const placed = d3.range(K).map((k) => [0, k]);
+    after(t0, () => {
+      setBlock(1);
+      stage(1, 0, false, placed);
+    });
+    for (let s = 1; s <= 4; s++) after(t0 + s * 1500, () => stage(1, s, true, placed));
+    const t1 = t0 + 4 * 1500 + 1300;
+    after(t1, () => {
+      let t = 0;
+      for (let b = 1; b < BLOCKS; b++) {
+        for (let k = 0; k < K; k++) {
+          if (b === 1 && k === EXPERT) continue;
+          fillSlot(b, k, t);
+          t += b === 1 ? 220 : 60;
+        }
+        t += 150;
+      }
+      after(t1 + t, () => blockLabel.style("font-weight", 400).style("fill", null));
     });
   }
 

@@ -69,9 +69,7 @@ each token.</p>
   <div class="figure-body"></div>
   <figcaption><b>The router decides which parameters each token uses.</b> With a dense layer,
   every token passes through the whole feed-forward network. With a mixture of experts, the
-  router sends each token to some of the experts, here three of eight or one of eight. The routing
-  of the example sentence is illustrative; the parameter counts are those of the models in the
-  paper.</figcaption>
+  router sends each token to some of the experts, here three of eight or one of eight.</figcaption>
 </figure>
 
 <h2>Applying mixture of experts to MLIPs</h2>
@@ -99,8 +97,7 @@ the model performs.</p>
   radius (3 Å here) and passes messages along every connection. A graph-free transformer turns
   each atom into a token, applies attention over all pairs of tokens, and then a feed-forward
   layer to each token separately. The bar shows the share of inference time spent in operations
-  on individual atoms, measured for eSEN-sm and for the 1.28B-parameter graph-free transformer.
-  The energy and force arrows are illustrative.</figcaption>
+  on individual atoms, measured for eSEN-sm and for the 1.28B-parameter graph-free transformer.</figcaption>
 </figure>
 
 <h2>Choosing an expert for each atom</h2>
@@ -109,32 +106,25 @@ the model performs.</p>
 in earlier mixture-of-experts MLIPs <a class="cite" href="#ref-8">[8, 9]</a>. We give hydrogen,
 carbon, oxygen, and nitrogen an expert each and group every other element by its position in the
 periodic table: halogens, other p-block elements, transition metals, and the remaining metals.
-Every atom of an element then always uses the same expert. Because molecular data are dominated
-by a few elements, the experts receive very different amounts of data: hydrogen alone accounts for
-half of the atoms in OMol25.</p>
+Every atom of an element then always uses the same expert. OMol25, like other molecular datasets, is dominated by a few elements, so the experts receive
+very different amounts of data.</p>
 
 <figure id="fig-element">
   <div class="figure-body"></div>
-  <figcaption><b>Element routing looks up each atom's expert from its element.</b> Atoms of
-  acetaminophen are routed one at a time; click an atom to route it. The bar next to each expert
+  <figcaption><b>Element routing looks up each atom's expert from its element.</b> Atoms of acetaminophen are routed one at a time. The bar next to each expert
   shows the share of the atoms in the OMol25 training set that it processes.</figcaption>
 </figure>
 
 <p>Alternatively, the router can learn which expert to use from each atom's representation, so
-that the choice can depend on the chemical environment as well as the element. A linear layer
-scores every expert, and the atom goes to the expert with the highest score. Left alone, a
+that the choice can depend on the chemical environment as well as the element. In our learned routing, a linear layer scores every expert, and the atom goes to the expert with the highest score. Left alone, a
 learned router tends to send most atoms to a few experts, so we follow the auxiliary-loss-free
-balancing strategy of DeepSeek <a class="cite" href="#ref-10">[10, 11]</a>: a bias added to each
-expert's score is raised when the expert receives fewer atoms than average and lowered
-otherwise.</p>
+balancing strategy of DeepSeek <a class="cite" href="#ref-10">[10, 11]</a>.</p>
 
 <figure id="fig-router">
   <div class="figure-body"></div>
-  <figcaption><b>Learned routing scores every expert and picks the highest.</b> Click an atom to
-  route it. The scores shown are the shares of atoms of the same type (element and bonding
+  <figcaption><b>Learned routing scores every expert and picks the highest.</b>  The scores shown are the shares of atoms of the same type (element and bonding
   environment) that layer 7 of the learned-routing model sends to each expert, measured on 2,048
-  validation molecules. The bar next to each expert shows its share of all atoms in that layer,
-  which is far more even than with element routing.</figcaption>
+  validation molecules. The bar next to each expert shows its share of all atoms in that layer.</figcaption>
 </figure>
 
 <h2>Building experts from a trained dense model</h2>
@@ -183,6 +173,17 @@ was as stable as the 1.28B dense model, and it reproduced the thermal unfolding 
 polyalanine helix seen in earlier DFT and MLIP simulations
 <a class="cite" href="#ref-13">[13, 14]</a>.</p>
 
+<figure id="fig-ala15">
+  <div class="figure-body"></div>
+  <figcaption><b>The element-routed model reproduces the thermal unfolding of a polyalanine
+  helix.</b> Left: a 400 ps simulation of Ac-Ala15-LysH<sup>+</sup> with the element-routed model
+  at the selected temperature; dashed lines mark backbone hydrogen bonds of α- and
+  3<sub>10</sub>-helices. Right: average number of helical hydrogen bonds over three simulations at
+  each temperature. The shaded range marks the unfolding predicted by earlier DFT and GEMS
+  simulations, and the dashed line the 725 K stability limit observed in ion-mobility experiments
+  <a class="cite" href="#ref-15">[15]</a>.</figcaption>
+</figure>
+
 <h2>Citation</h2>
 
 <pre class="cite">@article{casetti2026sparse,
@@ -209,6 +210,7 @@ polyalanine helix seen in earlier DFT and MLIP simulations
   <li id="ref-12">Zhang, Z. et al. MoEfication: transformer feed-forward layers are mixtures of experts. arXiv:2110.01786, 2022.</li>
   <li id="ref-13">Unke, O. T. et al. Biomolecular dynamics with machine-learned quantum-mechanical force fields trained on diverse chemical fragments. <i>Sci. Adv.</i> <b>2024</b>, 10, eadn4397.</li>
   <li id="ref-14">Tkatchenko, A. et al. Unraveling the stability of polypeptide helices: critical role of van der Waals interactions. <i>Phys. Rev. Lett.</i> <b>2011</b>, 106, 118102.</li>
+  <li id="ref-15">Kohtani, M. et al. The mobile proton in polyalanine peptides. <i>J. Am. Chem. Soc.</i> <b>2004</b>, 126, 16981–16987.</li>
 </ol>
 
 </main>
@@ -227,6 +229,7 @@ polyalanine helix seen in earlier DFT and MLIP simulations
 <script src="js/fig-routing.js"></script>
 <script src="js/fig-convert.js"></script>
 <script src="js/fig-results.js"></script>
+<script src="js/fig-ala15.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

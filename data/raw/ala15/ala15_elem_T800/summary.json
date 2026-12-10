@@ -1,0 +1,104 @@
+{
+ "args": {
+  "kind": "smm",
+  "model": "/home/ncasetti/orcd/scratch/smm_runs/production/moefy/pilot_moefy_elem_lr4/config.yaml",
+  "weights": "/home/ncasetti/orcd/scratch/smm_runs/production/moefy/pilot_moefy_elem_lr4/best.pt",
+  "out": "/home/ncasetti/orcd/scratch/smm_runs/md_bench/ala15_elem_T800",
+  "systems": [
+   "/home/ncasetti/smm_prod_configs/md/bench/structures/ala15.xyz"
+  ],
+  "temps": [
+   800.0
+  ],
+  "reps": 3,
+  "ps": 500.0,
+  "dt": 0.5,
+  "friction": 0.01,
+  "precision": "tf32",
+  "relax_steps": 300,
+  "fmax": 0.05,
+  "bond_tol": 0.5,
+  "log": 100,
+  "save": 2000,
+  "hbonds": "/home/ncasetti/smm_prod_configs/md/bench/structures/ala15_hbonds.json",
+  "seed": 800,
+  "keep_going": true,
+  "fail_on": [
+   "covalent",
+   "polar_xh"
+  ],
+  "ckpt_min": 20.0
+ },
+ "params_total_active": [
+  1276143247,
+  218404495
+ ],
+ "relax_fmax": {
+  "ac_ala15_lysH": 0.2586074628630886
+ },
+ "bonds_by_class": {
+  "covalent": 477,
+  "polar_xh": 60,
+  "metal": 0
+ },
+ "ps_simulated": 500.0,
+ "md_wall_s": 10335.097124576569,
+ "ms_per_batched_step": 10.335097124576569,
+ "setup_s": 3.4604060649871826,
+ "replicas": [
+  {
+   "replica": 0,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 800.0,
+   "rep": 0,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    68,
+    156
+   ],
+   "class_exceed_ps": {
+    "covalent": 253.65,
+    "polar_xh": 253.65,
+    "metal": null
+   }
+  },
+  {
+   "replica": 1,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 800.0,
+   "rep": 1,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    39,
+    127
+   ],
+   "class_exceed_ps": {
+    "covalent": 228.2,
+    "polar_xh": 205.95,
+    "metal": null
+   }
+  },
+  {
+   "replica": 2,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 800.0,
+   "rep": 2,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    79,
+    167
+   ],
+   "class_exceed_ps": {
+    "covalent": 62.1,
+    "polar_xh": 62.65,
+    "metal": null
+   }
+  }
+ ]
+}

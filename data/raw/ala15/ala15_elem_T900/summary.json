@@ -1,0 +1,104 @@
+{
+ "args": {
+  "kind": "smm",
+  "model": "/home/ncasetti/orcd/scratch/smm_runs/production/moefy/pilot_moefy_elem_lr4/config.yaml",
+  "weights": "/home/ncasetti/orcd/scratch/smm_runs/production/moefy/pilot_moefy_elem_lr4/best.pt",
+  "out": "/home/ncasetti/orcd/scratch/smm_runs/md_bench/ala15_elem_T900",
+  "systems": [
+   "/home/ncasetti/smm_prod_configs/md/bench/structures/ala15.xyz"
+  ],
+  "temps": [
+   900.0
+  ],
+  "reps": 3,
+  "ps": 500.0,
+  "dt": 0.5,
+  "friction": 0.01,
+  "precision": "tf32",
+  "relax_steps": 300,
+  "fmax": 0.05,
+  "bond_tol": 0.5,
+  "log": 100,
+  "save": 2000,
+  "hbonds": "/home/ncasetti/smm_prod_configs/md/bench/structures/ala15_hbonds.json",
+  "seed": 900,
+  "keep_going": true,
+  "fail_on": [
+   "covalent",
+   "polar_xh"
+  ],
+  "ckpt_min": 20.0
+ },
+ "params_total_active": [
+  1276143247,
+  218404495
+ ],
+ "relax_fmax": {
+  "ac_ala15_lysH": 0.3831088436481195
+ },
+ "bonds_by_class": {
+  "covalent": 477,
+  "polar_xh": 60,
+  "metal": 0
+ },
+ "ps_simulated": 500.0,
+ "md_wall_s": 8649.264523744583,
+ "ms_per_batched_step": 8.649264523744582,
+ "setup_s": 4.17645788192749,
+ "replicas": [
+  {
+   "replica": 0,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 900.0,
+   "rep": 0,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    79,
+    167
+   ],
+   "class_exceed_ps": {
+    "covalent": 373.8,
+    "polar_xh": 377.15,
+    "metal": null
+   }
+  },
+  {
+   "replica": 1,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 900.0,
+   "rep": 1,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    3,
+    91
+   ],
+   "class_exceed_ps": {
+    "covalent": 176.3,
+    "polar_xh": 97.6,
+    "metal": null
+   }
+  },
+  {
+   "replica": 2,
+   "system": "ac_ala15_lysH",
+   "atoms": 180,
+   "temp": 900.0,
+   "rep": 2,
+   "stable_ps": 500.0,
+   "failed": true,
+   "fail_bond": [
+    10,
+    98
+   ],
+   "class_exceed_ps": {
+    "covalent": 70.15,
+    "polar_xh": 0.4,
+    "metal": null
+   }
+  }
+ ]
+}

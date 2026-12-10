@@ -1,4 +1,4 @@
-d3.json("data/site.json").then((data) => {
+Promise.all([d3.json("data/site.json"), d3.json("data/ala15.json")]).then(([data, ala]) => {
   const figures = {
     "fig-mlip": figMlip,
     "fig-moe": figMoe,
@@ -12,4 +12,6 @@ d3.json("data/site.json").then((data) => {
     const root = document.getElementById(id);
     if (root) draw(root, data);
   }
+  const ala15 = document.getElementById("fig-ala15");
+  if (ala15) figAla15(ala15, ala);
 });
