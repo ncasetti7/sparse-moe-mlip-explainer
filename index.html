@@ -11,31 +11,27 @@
 <main>
 
 <h1>Sparse Mixture of Experts for Accelerating Machine-Learned Interatomic Potentials</h1>
-<p class="subtitle">Routing each atom to one expert per layer</p>
 
-<p>We build a machine-learned interatomic potential whose feed-forward layers are a sparse
-mixture of experts: each atom is processed by one of several smaller networks in every layer,
-chosen either by its chemical element or by a learned router. The model stores the parameters of
-a large network but evaluates only a fraction of them for each atom. This page introduces the
-idea with a few interactive figures; the paper contains the full method and results.</p>
+<p>We sparsify the feed-forward layers of a graph-free transformer interatomic potential into a
+mixture of experts, so that each atom is processed by one smaller expert per layer. The model
+keeps the parameters of a large network while evaluating only a fraction of them for each
+atom.</p>
 
 <dl class="meta">
   <dt>Resources</dt>
   <dd><a href="#">Paper</a> · <a href="https://github.com/ncasetti7/sparse_moe_mlip">Code</a></dd>
   <dt>Authors</dt>
   <dd>Nicholas Casetti, Connor W. Coley<br><span class="affil">Massachusetts Institute of Technology</span></dd>
-  <dt>Published</dt>
-  <dd>December 2026 (preprint)</dd>
 </dl>
 
 <h2>Machine-learned interatomic potentials</h2>
 
 <p>An interatomic potential takes the positions of a molecule's atoms and returns its energy and
 the force on each atom. A molecular dynamics simulation uses these forces to move the atoms
-forward in time, one step of roughly a femtosecond after another. Electronic structure methods
-such as density functional theory (DFT) compute energies and forces accurately, but their cost
-grows steeply with the number of atoms. Machine-learned interatomic potentials (MLIPs) are neural
-networks trained to reproduce DFT energies and forces at a small fraction of that cost.</p>
+forward in time. Electronic structure methods such as density functional theory (DFT) compute
+energies and forces accurately, but their cost grows steeply with the number of atoms.
+Machine-learned interatomic potentials (MLIPs) are neural networks trained to reproduce DFT
+energies and forces at a small fraction of that cost <a class="cite" href="#ref-1">[1]</a>.</p>
 
 <figure id="fig-mlip">
   <div class="figure-body"></div>
@@ -47,85 +43,103 @@ networks trained to reproduce DFT energies and forces at a small fraction of tha
 
 <p>MLIPs have become more accurate and more broadly applicable as both the models and their
 training datasets have grown. The OMol25 dataset, for example, contains over 100 million DFT
-calculations spanning biomolecules, electrolytes, metal complexes, and other molecular chemistry.
-Larger models, however, are slower, and a simulation evaluates the model at every step: one
-nanosecond with a 0.5 fs time step takes two million evaluations. The cost of each evaluation
-therefore limits how large and how long a simulation can be.</p>
+calculations spanning biomolecules, electrolytes, metal complexes, and other molecular chemistry
+<a class="cite" href="#ref-2">[2]</a>. Larger models, however, are slower, and a simulation
+evaluates the model at every step: one nanosecond with a 0.5 fs time step takes two million
+evaluations. The cost of each evaluation therefore limits how large and how long a simulation can
+be.</p>
 
 <h2>Mixture of experts</h2>
 
 <p>Large language models face the same tradeoff between capacity and cost, and one widely used
-answer is the mixture of experts. A transformer processes text as a sequence of tokens. Its
-attention layers exchange information between tokens, and its feed-forward layers then transform
-each token independently; the feed-forward layers hold most of the model's parameters. A
-mixture-of-experts layer splits a feed-forward layer into several smaller networks, called
-experts, and adds a router that chooses which experts process each token. Because each token
-passes through only the experts it is routed to, the model can store many more parameters than
-it uses for any single token.</p>
+answer is the mixture of experts <a class="cite" href="#ref-3">[3, 4]</a>. A transformer
+processes text as a sequence of tokens. Its attention layers exchange information between
+tokens, and its feed-forward layers then transform each token independently; the feed-forward
+layers hold most of the model's parameters. A mixture-of-experts layer splits a feed-forward
+layer into several smaller networks, called experts, and adds a router that chooses which experts
+process each token. Because each token passes through only the experts it is routed to, the model
+can store many more parameters than it uses for any single token.</p>
 
 <p>The fewer experts each token uses, the larger the savings. In a sparse mixture of experts,
-each token is routed to a single expert, so the computation per token is that of one small
-feed-forward network, while the model as a whole keeps the capacity of all of them.</p>
+each token is routed to only one expert <a class="cite" href="#ref-5">[5]</a>. Adding experts
+then increases the number of parameters in the model without increasing the cost of processing
+each token.</p>
 
 <figure id="fig-moe">
   <div class="figure-body"></div>
   <figcaption><b>The router decides which parameters each token uses.</b> With a dense layer,
-  every token passes through the whole feed-forward network. With a mixture of experts, each
-  token passes through the experts it is routed to, here three of eight or one of eight. The
-  routing of the example sentence is illustrative; the parameter counts are those of the models
-  in the paper.</figcaption>
+  every token passes through the whole feed-forward network. With a mixture of experts, the
+  router sends each token to some of the experts, here three of eight or one of eight. The routing
+  of the example sentence is illustrative; the parameter counts are those of the models in the
+  paper.</figcaption>
 </figure>
 
-<h2>Where an MLIP spends its time</h2>
+<h2>Applying mixture of experts to MLIPs</h2>
 
-<p>Applying the same idea to MLIPs depends on where their computation happens. Most modern MLIPs
-are graph neural networks: each atom is connected to its neighbors within a cutoff radius, and
-the network repeatedly passes messages along these connections. Nearly all of the computation is
-performed for pairs of neighboring atoms. In eSEN, operations that act on individual atoms take
-0.4% of inference time. Routing an atom to an expert can only shrink the work done for that atom
-alone, so in a graph-based MLIP there is very little computation for routing to remove.</p>
+<p>Most modern MLIPs are graph neural networks built on a distance-based graph: each atom is
+connected to its neighbors within a cutoff radius, and the network repeatedly passes messages
+along these connections before predicting the energy and forces. Nearly all of the computation is
+performed for pairs of neighboring atoms. In eSEN, a popular MLIP architecture
+<a class="cite" href="#ref-6">[6]</a>, operations that act on individual atoms take 0.4% of
+inference time. Routing an atom to an expert can only reduce the work done for that atom alone,
+so in a graph-based MLIP there is very little computation for routing to remove.</p>
 
 <p>Kreiman et al. recently introduced a graph-free transformer MLIP that treats each atom as a
-token, as a language model treats a word. Attention spans every pair of atoms in the molecule,
-and a feed-forward layer then transforms each atom on its own. In a 1.28-billion-parameter
-version of this model, the feed-forward layers account for 89% of inference time. This is the
-computation that a sparse mixture of experts can reduce.</p>
+token, as a language model treats a word <a class="cite" href="#ref-7">[7]</a>. Attention spans
+every pair of atoms in the molecule, and a feed-forward layer then transforms each atom on its
+own. In a 1.28-billion-parameter version of this model, the feed-forward layers account for 89%
+of inference time. Because atoms are tokens, they can be routed to experts in the same way as
+words in a language model, and the computation that routing reduces is most of the computation
+the model performs.</p>
 
 <figure id="fig-graph">
   <div class="figure-body"></div>
   <figcaption><b>Graph-based MLIPs compute over pairs of atoms; graph-free transformers spend
-  most of their time on individual atoms.</b> In the graph view, the slider sets the cutoff
-  radius, and every connection shown carries computation. In the transformer view, attention
-  connects all atoms, and each atom then passes through its own feed-forward layer. The bar
-  shows the share of inference time spent in operations on individual atoms, measured for
-  eSEN-sm and for the 1.28B-parameter graph-free transformer.</figcaption>
+  most of their time on individual atoms.</b> A graph-based MLIP connects atoms within a cutoff
+  radius (3 Å here) and passes messages along every connection. A graph-free transformer turns
+  each atom into a token, applies attention over all pairs of tokens, and then a feed-forward
+  layer to each token separately. The bar shows the share of inference time spent in operations
+  on individual atoms, measured for eSEN-sm and for the 1.28B-parameter graph-free transformer.
+  The force arrows are illustrative.</figcaption>
 </figure>
 
 <h2>Choosing an expert for each atom</h2>
 
-<p>Atoms need a rule for choosing their expert. The simplest is to route by chemical element. We
-give hydrogen, carbon, oxygen, and nitrogen an expert each and group every other element by its
-position in the periodic table: halogens, other p-block elements, transition metals, and the
-remaining metals. Every atom of an element then always uses the same expert. Because molecular
-data are dominated by a few elements, the experts receive very different amounts of data:
-hydrogen alone accounts for half of the atoms in OMol25.</p>
+<p>Atoms need a rule for choosing their expert. The simplest is to route by chemical element, as
+in earlier mixture-of-experts MLIPs <a class="cite" href="#ref-8">[8, 9]</a>. We give hydrogen,
+carbon, oxygen, and nitrogen an expert each and group every other element by its position in the
+periodic table: halogens, other p-block elements, transition metals, and the remaining metals.
+Every atom of an element then always uses the same expert. Because molecular data are dominated
+by a few elements, the experts receive very different amounts of data: hydrogen alone accounts for
+half of the atoms in OMol25.</p>
 
 <figure id="fig-element">
   <div class="figure-body"></div>
-  <figcaption><b>Element routing assigns each atom's expert by its element.</b> Atoms of
-  acetaminophen are colored by their expert. The bars show the share of the atoms in the OMol25
-  training set that each expert processes; hover over a bar to see its elements.</figcaption>
+  <figcaption><b>Element routing looks up each atom's expert from its element.</b> Atoms of
+  acetaminophen are routed one at a time; click an atom to route it. The bar next to each expert
+  shows the share of the atoms in the OMol25 training set that it processes.</figcaption>
 </figure>
 
 <p>Alternatively, the router can learn which expert to use from each atom's representation, so
 that the choice can depend on the chemical environment as well as the element. A linear layer
 scores every expert, and the atom goes to the expert with the highest score. Left alone, a
 learned router tends to send most atoms to a few experts, so we follow the auxiliary-loss-free
-balancing strategy of DeepSeek: a bias added to each expert's score is raised when the expert
-receives fewer atoms than average and lowered otherwise. With balanced experts, the learned
-router specializes only partly by element. Early layers route atoms largely by their position
-relative to the center of the molecule, and later layers increasingly by element and bonding
-environment.</p>
+balancing strategy of DeepSeek <a class="cite" href="#ref-10">[10, 11]</a>: a bias added to each
+expert's score is raised when the expert receives fewer atoms than average and lowered
+otherwise.</p>
+
+<figure id="fig-router">
+  <div class="figure-body"></div>
+  <figcaption><b>Learned routing scores every expert and picks the highest.</b> Click an atom to
+  route it. The scores shown are the shares of atoms of the same type (element and bonding
+  environment) that layer 7 of the learned-routing model sends to each expert, measured on 2,048
+  validation molecules. The bar next to each expert shows its share of all atoms in that layer,
+  which is far more even than with element routing.</figcaption>
+</figure>
+
+<p>With balanced experts, the learned router specializes only partly by element. Early layers
+route atoms largely by their position relative to the center of the molecule, and later layers
+increasingly by element and bonding environment.</p>
 
 <figure id="fig-learned">
   <div class="figure-body"></div>
@@ -138,22 +152,22 @@ environment.</p>
 <h2>Building experts from a trained dense model</h2>
 
 <p>Instead of training the sparse model from random initialization, we construct it from a
-trained dense model with the same total number of parameters. A feed-forward layer computes many
-hidden units, and for a given group of atoms only some of them are strongly active. Each expert
-starts from the dense layer's hidden units that are most active for the atoms routed to it. Its
-output weights are then refit so that the expert reproduces the dense layer's output, and all
-of its weights are fine-tuned by distillation against that output. The layers are converted one
-at a time, from first to last, so that each layer is fit to the inputs it receives after the
-preceding layers have been converted. Finally, the whole sparse model is trained further on the
-training data.</p>
+trained dense model with the same total number of parameters, adapting MoEfication
+<a class="cite" href="#ref-12">[12]</a>. A feed-forward layer computes many hidden units, and for
+a given group of atoms only some of them are strongly active. Each expert starts from the dense
+layer's hidden units that are most active for the atoms routed to it. Its output weights are then
+refit so that the expert reproduces the dense layer's output, and all of its weights are tuned by
+distillation against that output. The layers are converted one at a time, from first to last, so
+that each layer is fit to the inputs it receives after the preceding layers have been converted.
+Finally, the whole sparse model is trained further on the training data.</p>
 
 <figure id="fig-convert">
   <div class="figure-body"></div>
   <figcaption><b>Each expert is built from the most active hidden units of the dense layer.</b>
-  Step through the conversion of one layer for one expert. The hidden units and their
-  activations are illustrative (the dense layer has 32,768 hidden units, and each of eight
-  experts keeps 4,096). The errors in the last step are measured: the held-out error of each
-  expert of the element-routed model relative to the dense layer's output, before and after
+  Step through the conversion of the carbon expert of the first block, then the rest of the
+  model. The hidden units and their activations are illustrative (the dense layer has 32,768
+  hidden units, and each of eight experts keeps 4,096). The errors are measured: the held-out
+  error of the expert's output relative to the dense layer's output, before and after
   refitting.</figcaption>
 </figure>
 
@@ -182,10 +196,11 @@ particularly for abundant elements such as hydrogen and carbon.</p>
 
 <p>In molecular dynamics simulations of molecules from across OMol25, the element-routed model
 was as stable as the 1.28B dense model, and it reproduced the thermal unfolding of a gas-phase
-polyalanine helix seen in earlier DFT and MLIP simulations. The speedup in these simulations is
-smaller than in the benchmark above, because molecules of a few hundred atoms do not saturate
-the GPU, and attention over all pairs of atoms becomes the dominant cost for very large systems.
-Both points are discussed in the paper.</p>
+polyalanine helix seen in earlier DFT and MLIP simulations
+<a class="cite" href="#ref-13">[13, 14]</a>. The speedup in these simulations is smaller than in
+the benchmark above, because molecules of a few hundred atoms do not saturate the GPU, and
+attention over all pairs of atoms becomes the dominant cost for very large systems. Both points
+are discussed in the paper.</p>
 
 <h2>Citation</h2>
 
@@ -195,6 +210,25 @@ Both points are discussed in the paper.</p>
   year    = {2026},
   note    = {Preprint}
 }</pre>
+
+<h2>References</h2>
+
+<ol class="refs">
+  <li id="ref-1">Behler, J.; Parrinello, M. Generalized neural-network representation of high-dimensional potential-energy surfaces. <i>Phys. Rev. Lett.</i> <b>2007</b>, 98, 146401.</li>
+  <li id="ref-2">Levine, D. S. et al. The Open Molecules 2025 (OMol25) dataset, evaluations, and models. arXiv:2505.08762, 2025.</li>
+  <li id="ref-3">Shazeer, N. et al. Outrageously large neural networks: the sparsely-gated mixture-of-experts layer. arXiv:1701.06538, 2017.</li>
+  <li id="ref-4">Lepikhin, D. et al. GShard: scaling giant models with conditional computation and automatic sharding. arXiv:2006.16668, 2020.</li>
+  <li id="ref-5">Fedus, W.; Zoph, B.; Shazeer, N. Switch Transformers: scaling to trillion parameter models with simple and efficient sparsity. arXiv:2101.03961, 2022.</li>
+  <li id="ref-6">Fu, X. et al. Learning smooth and expressive interatomic potentials for physical property prediction. arXiv:2502.12147, 2025.</li>
+  <li id="ref-7">Kreiman, T. et al. Transformers discover molecular structure without graph priors. arXiv:2510.02259, 2026.</li>
+  <li id="ref-8">Liu, Y. et al. Mixture of experts architectures for machine learning interatomic potentials. <i>npj Artif. Intell.</i> <b>2026</b>, arXiv:2603.07977.</li>
+  <li id="ref-9">Zhou, Y. et al. Breaking the training barrier of billion-parameter universal machine learning interatomic potentials. arXiv:2604.15821, 2026.</li>
+  <li id="ref-10">Wang, L. et al. Auxiliary-loss-free load balancing strategy for mixture-of-experts. arXiv:2408.15664, 2024.</li>
+  <li id="ref-11">DeepSeek-AI et al. DeepSeek-V3 technical report. arXiv:2412.19437, 2025.</li>
+  <li id="ref-12">Zhang, Z. et al. MoEfication: transformer feed-forward layers are mixtures of experts. arXiv:2110.01786, 2022.</li>
+  <li id="ref-13">Unke, O. T. et al. Biomolecular dynamics with machine-learned quantum-mechanical force fields trained on diverse chemical fragments. <i>Sci. Adv.</i> <b>2024</b>, 10, eadn4397.</li>
+  <li id="ref-14">Tkatchenko, A. et al. Unraveling the stability of polypeptide helices: critical role of van der Waals interactions. <i>Phys. Rev. Lett.</i> <b>2011</b>, 106, 118102.</li>
+</ol>
 
 </main>
 

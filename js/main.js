@@ -4,6 +4,7 @@ d3.json("data/site.json").then((data) => {
     "fig-moe": figMoe,
     "fig-graph": figGraph,
     "fig-element": figElement,
+    "fig-router": figRouter,
     "fig-learned": figLearned,
     "fig-convert": figConvert,
     "fig-results": figResults,

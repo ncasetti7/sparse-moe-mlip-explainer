@@ -68,8 +68,7 @@ function figMlip(root, data) {
     .append("rect")
     .attr("x", 445).attr("y", 125).attr("width", 130).attr("height", 80).attr("rx", 6)
     .attr("fill", C.faint).attr("stroke", C.ink2).attr("stroke-width", 1.2);
-  label(510, 162, "MLIP", { size: "18px", weight: 600, color: C.ink });
-  label(510, 182, "(spring model here)", { size: "11px", color: C.muted });
+  label(510, 171, "MLIP", { size: "18px", weight: 600, color: C.ink });
   svg
     .append("line")
     .attr("x1", 582).attr("y1", 165).attr("x2", 640).attr("y2", 165)

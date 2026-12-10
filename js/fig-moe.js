@@ -84,23 +84,32 @@ function figMoe(root) {
     const chosen = scores.map((s) => d3.range(K).sort((a, b) => s[b] - s[a]).slice(0, m.k));
     const used = new Set(chosen.flat());
     experts.select("rect").attr("fill", (k) => (used.has(k) ? C.moeFace : "#fff"));
-    const links = moe
-      ? chosen.flatMap((ks, t) => ks.map((k, r) => ({ t, k, r })))
-      : tokens.map((_, t) => ({ t, k: null, r: 0 }));
+    const RY = (60 + 330) / 2;
+    const curve = (x0, y0, x1, y1) => {
+      const mx = (x0 + x1) / 2;
+      return `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
+    };
+    // Every token goes to the router (or straight into the dense layer); the router sends it on.
+    const inbound = tokens.map((_, t) => ({
+      t,
+      d: moe
+        ? curve(TOK_X + TOK_W, tokY(t), ROUTER_X, RY)
+        : curve(TOK_X + TOK_W, tokY(t), EXP_X, tokY(t) * 0.6 + 195 * 0.4),
+    }));
+    const outbound = moe
+      ? chosen.flatMap((ks, t) =>
+          ks.map((k, r) => ({ t, r, d: curve(ROUTER_X + 90, RY + (t - 3) * 3, EXP_X, expY(k)) }))
+        )
+      : [];
     linkLayer
       .selectAll("path")
-      .data(links)
+      .data([...inbound, ...outbound])
       .join("path")
       .attr("fill", "none")
       .attr("stroke", moe ? C.moe : C.dense)
-      .attr("stroke-opacity", (d) => (d.r === 0 ? 0.75 : 0.3))
+      .attr("stroke-opacity", (d) => (d.r ? 0.3 : 0.7))
       .attr("stroke-width", 1.3)
-      .attr("d", (d) => {
-        const x0 = TOK_X + TOK_W, y0 = tokY(d.t);
-        const x1 = EXP_X, y1 = moe ? expY(d.k) : tokY(d.t) * 0.6 + 195 * 0.4;
-        const mx = moe ? ROUTER_X + 45 : (x0 + x1) / 2;
-        return `M${x0},${y0} C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
-      });
+      .attr("d", (d) => d.d);
     fill.transition().duration(400).attr("width", (d) => x(d.key === "total" ? TOTAL : m.active));
     value.text((d) => formatParams(d.key === "total" ? TOTAL : m.active) + " parameters");
     note.text(moe ? `Each token uses ${m.k} of ${K} experts plus the` : "Every token uses every parameter.");
