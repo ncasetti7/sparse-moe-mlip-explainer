@@ -1,10 +1,11 @@
 """Frames of the Ac-Ala15-LysH+ simulations of the element-routed model for the melting figure.
 
 Inputs (data/raw/): ala15.xyz (atom types), ala15/ala15_elem_T*/frames_000.npy (one frame per ps of
-the first replica at each temperature), and fig5_ala15_*.json / fig3_ala15_ceil.json (mean number of
+the first replica at each temperature) with its summary.json, and fig5_ala15_*.json / fig3_ala15_ceil.json (mean number of
 helical H-bonds per temperature for each model, and the O/H indices of the helical H-bond pairs).
 Each kept frame is aligned to the first 300 K frame on the backbone and projected onto the plane of
-the helix axis; helical H-bonds are detected per frame with the criteria of the paper (H...O below
+the helix axis. Trajectories that fail (the first time any heavy-atom covalent bond or polar X-H bond
+exceeds its tolerance, as recorded in summary.json) are cut 5 ps before the failure. Helical H-bonds are detected per frame with the criteria of the paper (H...O below
 2.5 Å and N-H...O above 120°, between the C=O of residue i and the N-H of residue i+4 or i+3).
 """
 
@@ -71,6 +72,11 @@ def main() -> None:
     snap = elem["snapshots"]["300"]
     pairs = [p for p in snap["pairs_alpha"] + snap["pairs_310"] if p is not None]
 
+    fail_ps = {}
+    for T in TEMPS:
+        rep = json.loads((RAW / "ala15" / f"ala15_elem_T{T}" / "summary.json").read_text())["replicas"][0]
+        times = [v for v in rep["class_exceed_ps"].values() if v is not None]
+        fail_ps[T] = min(times) if times else None
     frames = {T: np.load(RAW / "ala15" / f"ala15_elem_T{T}" / "frames_000.npy").astype(np.float64) for T in TEMPS}
     ref = frames[300][FROM_PS - 1]
     bonds = bonds_of(sym, ref)
@@ -87,7 +93,8 @@ def main() -> None:
     out_frames = {}
     for T, fr in frames.items():
         kept = []
-        for t in range(FROM_PS - 1, len(fr), EVERY_PS):
+        end = len(fr) if fail_ps[T] is None else int(fail_ps[T]) - 5
+        for t in range(FROM_PS - 1, end, EVERY_PS):
             x = fr[t]
             r, pc, qc = kabsch(x[bb], ref[bb])
             y = (x - pc) @ r + qc - ref[bb].mean(0)

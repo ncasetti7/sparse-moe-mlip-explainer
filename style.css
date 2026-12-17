@@ -128,6 +128,25 @@ svg text { fill: var(--ink2); font-size: 12px; }
 
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
+.cycler { display: inline-flex; gap: 0.6rem; }
+
+.cycler button {
+  position: relative;
+  font: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink2);
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+.cycler button[aria-pressed="true"] { background: var(--faint); color: var(--ink); }
+
+.cycler .ring { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; }
+
+.cycler .ring rect { fill: none; stroke: var(--ink); stroke-width: 2; }
+
 button.plain {
   font: inherit;
   border: 1px solid var(--rule);
